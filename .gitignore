@@ -1,0 +1,25 @@
+# Секреты
+.env
+
+# Локальная база
+applications.db
+applications.db-journal
+*.db
+*.sqlite
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+venv/
+.venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
