@@ -12,6 +12,8 @@ from aiogram.types import (
     CallbackQuery,
     InlineKeyboardMarkup,
     InlineKeyboardButton,
+    ReplyKeyboardMarkup,
+    KeyboardButton,
 )
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
@@ -71,6 +73,35 @@ LABELS = {
 async def cmd_start(message: Message, state: FSMContext):
     await state.clear()
 
+    # Inline-кнопка для подачи заявки
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="📝 Подать заявку", callback_data="start_apply")]
+    ])
+
+    await message.answer(
+        "👋 Привет! Это бот для подачи заявок на вайтлист сервера <b>Netherfur</b>.\n\n"
+        "Нажми на кнопку ниже, чтобы ознакомиться с правилами и заполнить анкету 👇",
+        reply_markup=kb
+    )
+
+
+# ---------- /apply (альтернатива кнопке) ----------
+@dp.message(Command("apply"))
+async def cmd_apply(message: Message, state: FSMContext):
+    await start_form(message, state)
+
+
+# ---------- Обработка нажатия на кнопку ----------
+@dp.callback_query(F.data == "start_apply")
+async def on_start_apply(call: CallbackQuery, state: FSMContext):
+    await start_form(call.message, state)
+    await call.answer()
+
+
+# ---------- Логика старта анкеты ----------
+async def start_form(message: Message, state: FSMContext):
+    await state.clear()
+
     # Антиспам: 1 заявка в 24 часа
     if await db.has_recent_application(message.from_user.id, hours=24):
         await message.answer(
@@ -107,7 +138,7 @@ async def cmd_cancel(message: Message, state: FSMContext):
         await message.answer("Ты сейчас не заполняешь анкету.")
         return
     await state.clear()
-    await message.answer("❌ Анкета отменена. Чтобы начать заново — /start")
+    await message.answer("❌ Анкета отменена. Чтобы начать заново — напиши /apply")
 
 
 # ---------- Хелпер: спросить следующий вопрос ----------
@@ -311,7 +342,6 @@ async def on_review(call: CallbackQuery):
 
 # ---------- Запуск ----------
 async def main():
-    # Проверяем конфиг до старта — если что-то не так, упадём с понятной ошибкой
     validate_config()
 
     await db.init_db()
