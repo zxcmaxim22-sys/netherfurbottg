@@ -7,13 +7,16 @@ from aiogram.filters import CommandStart, Command
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import (
-    Message, FSInputFile, CallbackQuery,
-    InlineKeyboardMarkup, InlineKeyboardButton,
+    Message,
+    FSInputFile,
+    CallbackQuery,
+    InlineKeyboardMarkup,
+    InlineKeyboardButton,
 )
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 
-from config import BOT_TOKEN, ADMIN_CHAT_ID, RULES_FILE
+from config import BOT_TOKEN, ADMIN_CHAT_ID, RULES_FILE, DB_PATH, validate_config
 import database as db
 
 logging.basicConfig(
@@ -27,7 +30,7 @@ dp = Dispatcher()
 USERNAME_RE = re.compile(r"^@[A-Za-z0-9_]{4,32}$")
 
 
-# ---------- Состояния ----------
+# ---------- Состояния анкеты ----------
 class Form(StatesGroup):
     mc_nick = State()
     tg_user = State()
@@ -68,6 +71,7 @@ LABELS = {
 async def cmd_start(message: Message, state: FSMContext):
     await state.clear()
 
+    # Антиспам: 1 заявка в 24 часа
     if await db.has_recent_application(message.from_user.id, hours=24):
         await message.answer(
             "⏳ <b>Вы уже отправляли заявку за последние 24 часа.</b>\n\n"
@@ -76,6 +80,7 @@ async def cmd_start(message: Message, state: FSMContext):
         )
         return
 
+    # Отправляем правила файлом
     if RULES_FILE.exists():
         await message.answer_document(
             FSInputFile(RULES_FILE, filename="Правила_Netherfur.txt"),
@@ -121,7 +126,6 @@ async def ask_next(message: Message, state: FSMContext, key: str):
 
 
 # ---------- Валидация по шагам ----------
-
 @dp.message(Form.mc_nick)
 async def s1(message: Message, state: FSMContext):
     nick = message.text.strip()
@@ -265,7 +269,7 @@ async def on_review(call: CallbackQuery):
     new_status = "accepted" if action == "accept" else "rejected"
     await db.set_status(app_id, new_status)
 
-    # Обновляем сообщение у админа (автопометка статуса)
+    # Обновляем сообщение у админа (автопометка статуса + снятие кнопок)
     stamp = (
         "✅ <b>Статус:</b> <b>ПРИНЯТА</b>"
         if new_status == "accepted"
@@ -278,7 +282,7 @@ async def on_review(call: CallbackQuery):
     )
 
     try:
-        await call.message.edit_text(new_text)  # кнопки убираются
+        await call.message.edit_text(new_text)  # кнопки исчезают
     except Exception:
         logging.exception("Не удалось обновить сообщение админа")
 
@@ -307,8 +311,12 @@ async def on_review(call: CallbackQuery):
 
 # ---------- Запуск ----------
 async def main():
+    # Проверяем конфиг до старта — если что-то не так, упадём с понятной ошибкой
+    validate_config()
+
     await db.init_db()
-    logging.info("Бот запущен")
+    logging.info("✅ Бот запущен. БД: %s", DB_PATH)
+    logging.info("📥 Заявки идут в чат: %s", ADMIN_CHAT_ID)
     await dp.start_polling(bot)
 
 
