@@ -1,0 +1,18 @@
+[Unit]
+Description=Netherfur Whitelist Telegram Bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=minecraft
+WorkingDirectory=/opt/netherfur-bot
+EnvironmentFile=/opt/netherfur-bot/.env
+ExecStart=/opt/netherfur-bot/venv/bin/python /opt/netherfur-bot/bot.py
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
