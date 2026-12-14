@@ -12,8 +12,6 @@ from aiogram.types import (
     CallbackQuery,
     InlineKeyboardMarkup,
     InlineKeyboardButton,
-    ReplyKeyboardMarkup,
-    KeyboardButton,
 )
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
@@ -47,7 +45,7 @@ QUESTIONS = {
     "mc_nick":   "1️⃣ <b>Ник в Minecraft</b>\nНапиши свой точный игровой ник:",
     "tg_user":   "2️⃣ <b>Юз в Telegram</b>\nФормат: <code>@username</code>",
     "ds_nick":   "3️⃣ <b>Ник в Discord</b> (если есть)\nЕсли нет — напиши «нет»:",
-    "reason":    "4️⃣ <b>Почему вы хотите играть на нашем сервере?</b>",
+    "reason":    "4️⃣ <b>Почему вы хотите играть на нашем сервере?</b>\n<i>(минимум 50 символов)</i>",
     "age":       "5️⃣ <b>Сколько вам лет?</b>\nТолько число, минимум 10:",
     "call_name": "6️⃣ <b>Как к вам обращаться?</b>\nНик или имя:",
     "gameplay":  "7️⃣ <b>Какой у вас тип геймплея?</b>\n"
@@ -73,7 +71,6 @@ LABELS = {
 async def cmd_start(message: Message, state: FSMContext):
     await state.clear()
 
-    # Inline-кнопка для подачи заявки
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="📝 Подать заявку", callback_data="start_apply")]
     ])
@@ -186,9 +183,10 @@ async def s3(message: Message, state: FSMContext):
 @dp.message(Form.reason)
 async def s4(message: Message, state: FSMContext):
     text = message.text.strip()
-    if len(text) < 10:
+    # Изменено с 10 на 50 символов
+    if len(text) < 50:
         await message.answer(
-            "⚠️ Расскажи чуть подробнее (минимум 10 символов). Повтори:"
+            "⚠️ Расскажи чуть подробнее (минимум 50 символов). Повтори:"
         )
         return
     await ask_next(message, state, "reason")
@@ -324,7 +322,8 @@ async def on_review(call: CallbackQuery):
                 app["user_id"],
                 f"🎉 <b>Ваша заявка №{app_id} одобрена!</b>\n\n"
                 f"Добро пожаловать на <b>Netherfur</b>, {app['call_name']}! 💜\n"
-                f"Ник <code>{app['mc_nick']}</code> добавлен в вайтлист.\n"
+                # Изменённая строка:
+                f"Скоро вы будете добавлены в вайтлист!\n"
                 "Приятной игры!",
             )
         else:
