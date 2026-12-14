@@ -1,9 +1,11 @@
 import aiosqlite
 from datetime import datetime, timedelta
-from config import DB_PATH
+
+from config import DB_PATH  # путь берётся из env (DB_PATH) или локально по умолчанию
 
 
 async def init_db():
+    """Создаёт таблицу заявок, если её ещё нет."""
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute("""
             CREATE TABLE IF NOT EXISTS applications (
@@ -31,6 +33,7 @@ async def init_db():
 
 
 async def create_application(data: dict) -> int:
+    """Сохраняет новую заявку и возвращает её ID."""
     async with aiosqlite.connect(DB_PATH) as db:
         cur = await db.execute(
             """INSERT INTO applications
@@ -38,10 +41,17 @@ async def create_application(data: dict) -> int:
                 reason, age, call_name, gameplay, status, created_at)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)""",
             (
-                data["user_id"], data["username"], data["full_name"],
-                data["mc_nick"], data["tg_user"], data["ds_nick"],
-                data["reason"], data["age"], data["call_name"],
-                data["gameplay"], datetime.utcnow().isoformat(),
+                data["user_id"],
+                data["username"],
+                data["full_name"],
+                data["mc_nick"],
+                data["tg_user"],
+                data["ds_nick"],
+                data["reason"],
+                data["age"],
+                data["call_name"],
+                data["gameplay"],
+                datetime.utcnow().isoformat(),
             ),
         )
         await db.commit()
@@ -49,6 +59,7 @@ async def create_application(data: dict) -> int:
 
 
 async def set_admin_msg_id(app_id: int, msg_id: int):
+    """Запоминает ID сообщения у админа (для последующего edit_text)."""
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute(
             "UPDATE applications SET admin_msg_id=? WHERE id=?",
@@ -58,6 +69,7 @@ async def set_admin_msg_id(app_id: int, msg_id: int):
 
 
 async def set_status(app_id: int, status: str) -> dict | None:
+    """Меняет статус заявки и возвращает её данные (или None, если не найдена)."""
     async with aiosqlite.connect(DB_PATH) as db:
         db.row_factory = aiosqlite.Row
         async with db.execute(
@@ -75,7 +87,7 @@ async def set_status(app_id: int, status: str) -> dict | None:
 
 
 async def has_recent_application(user_id: int, hours: int = 24) -> bool:
-    """True, если за последние N часов уже была заявка."""
+    """True, если за последние N часов уже была заявка от этого user_id."""
     since = (datetime.utcnow() - timedelta(hours=hours)).isoformat()
     async with aiosqlite.connect(DB_PATH) as db:
         async with db.execute(
@@ -86,6 +98,7 @@ async def has_recent_application(user_id: int, hours: int = 24) -> bool:
 
 
 async def get_application(app_id: int) -> dict | None:
+    """Возвращает заявку по ID (или None)."""
     async with aiosqlite.connect(DB_PATH) as db:
         db.row_factory = aiosqlite.Row
         async with db.execute(
